@@ -22,6 +22,8 @@ METADATA = {
                  "creator": "Grateful Dead"},
     "files": [
         {"name": "gd77-05-08d1t01.mp3", "format": "VBR MP3", "title": "New Minglewood Blues", "track": "01", "length": "300.1"},
+        # archive.org makes a "_vbr" derivative even of a VBR MP3 original: same song, must not queue twice
+        {"name": "gd77-05-08d1t01_vbr.mp3", "format": "VBR MP3", "source": "derivative", "original": "gd77-05-08d1t01.mp3"},
         {"name": "gd77-05-08d1t02.mp3", "format": "VBR MP3", "title": "Loser", "track": "02", "length": "421.9"},
         {"name": "gd77-05-08d1t01.flac", "format": "Flac", "title": "New Minglewood Blues", "track": "01"},
         {"name": "gd77-05-08.txt", "format": "Text"},

@@ -135,6 +135,10 @@ def get_show(identifier: str) -> dict:
     # Prefer VBR MP3 derivatives when both exist
     vbr = [f for f in mp3s if "vbr" in str(f.get("format", "")).lower()]
     chosen = vbr or mp3s
+    # An uploaded VBR MP3 original gets its own "_vbr.mp3" derivative: same song, listed
+    # twice, so every track played twice. Drop a derivative whose original is already in.
+    names = {f.get("name") for f in chosen}
+    chosen = [f for f in chosen if not (f.get("source") == "derivative" and f.get("original") in names)]
     chosen.sort(key=_track_sort_key)
 
     setlist = _setlist_from_description(meta.get("description", ""), len(chosen))

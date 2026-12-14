@@ -12,22 +12,24 @@ set -uo pipefail
 export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin"
 
 ICECAST=${ICECAST_URL:-http://jam-icecast.localhost:8080}
-CHANNELS=${CHANNELS_URL:-http://jam-listen.localhost:8080/api/channels}
+CHANNELS=${CHANNELS_URL:-http://jam-brain.localhost:8080/api/channels.liq}
 CONTAINER=${RADIO_CONTAINER:-slab-jam-radio}
 STATE=${STATE_DIR:-$HOME/.jam-radiowatch}
 LAG_LIMIT=${LAG_LIMIT:-60}        # seconds behind real time
 mkdir -p "$STATE"
 log() { echo "$(date '+%F %T') $*"; }
 
-# Mounts icecast has a live source on, vs. playable channels that should have one. Library
-# "shelf-*" channels are excluded: the music isn't mounted on slab, so they never get mounts.
+# Mounts icecast has a live source on, vs. the mounts liquidsoap is told to create: one per line
+# of the brain's /api/channels.liq (the list radio.liq itself reads). Counting /api/channels
+# instead included the mix-only genre stations (vault-*), which never get a mount, so from
+# 2026-10-22 to 2026-12-14 this restarted the radio every 10 minutes and every station jumped
+# to a new song each time.
 sources=$(curl -s -m 25 "$ICECAST/status-json.xsl" | python3 -c '
 import sys, json
 s = json.load(sys.stdin)["icestats"].get("source", [])
 print(len(s) if isinstance(s, list) else 1)' 2>/dev/null || echo "")
-want=$(curl -s -m 25 "$CHANNELS" | python3 -c '
-import sys, json
-print(sum(1 for c in json.load(sys.stdin) if c.get("playable") and c.get("source") != "library"))' 2>/dev/null || echo "")
+want=$(curl -sf -m 25 "$CHANNELS" | grep -c '|' 2>/dev/null)
+[ "${want:-0}" -gt 0 ] || want=""
 
 # Worst "We must catchup N seconds" in the last 2 min.
 lag=$(docker logs --since 2m "$CONTAINER" 2>&1 | sed -n 's/.*We must catchup \([0-9]*\)\..*/\1/p' | sort -n | tail -1)

@@ -813,6 +813,9 @@ def enqueue_show(slug: str, identifier: str, clear: bool = False) -> int:
 
 # ---------------------------------------------------------------- skip
 
+SKIP_REPLY_TIMEOUT = 10.0    # liquidsoap answers a skip only once the crossfade is under way
+
+
 def skip(slug: str) -> bool:
     """Skip the current track via liquidsoap's telnet server.
 
@@ -826,14 +829,28 @@ def skip(slug: str) -> bool:
     a skip: sending a command that doesn't exist still connects and still sends,
     which is how this used to report success while the track played on.
     """
+    # ONE skip per press. Liquidsoap can take several seconds to answer a skip (it waits
+    # for the crossfade), and a timeout here used to fall through to flush_and_skip:
+    # a second skip that also threw away the prefetched track, so "next" jumped two or
+    # more songs ahead. Only an explicit ERROR (the command doesn't exist) falls back.
     for cmd in (f"out_{slug}.skip", f"{slug}.flush_and_skip"):
         try:
             with socket.create_connection(
                     (config.LIQUIDSOAP_HOST, config.LIQUIDSOAP_TELNET_PORT), timeout=3) as s:
                 s.sendall(f"{cmd}\nquit\n".encode())
-                reply = s.recv(4096).decode(errors="replace")
+                s.settimeout(SKIP_REPLY_TIMEOUT)
+                reply = ""
+                try:
+                    while "END" not in reply and "Bye" not in reply:
+                        chunk = s.recv(4096)
+                        if not chunk:
+                            break
+                        reply += chunk.decode(errors="replace")
+                except OSError:
+                    pass                 # sent, no answer yet: liquidsoap is doing it
         except OSError:
+            continue                     # couldn't reach liquidsoap at all
+        if "ERROR" in reply.upper():
             continue
-        if "ERROR" not in reply.upper():
-            return True
+        return True
     return False
